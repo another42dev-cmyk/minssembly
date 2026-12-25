@@ -1,0 +1,615 @@
+--------- [Fetch and opcode decoding] -------------
+
+# [Fetch instruction]
+
+wait 0 #set for debugging
+getlink registers 0
+select pcounter strictEqual pcounter null 0 pcounter
+
+# pcounter is a byte address; convert to word index for cell/slot
+op idiv word_index pcounter 4
+op idiv instr_index word_index 64
+op add instr_index instr_index 1
+op mod instr_addr word_index 64
+getlink instr_ram instr_index
+read instruction instr_ram instr_addr
+
+# Sentinel: instruction <= 0 halts this tick (please add traps and exception handling later)
+jump 11 greaterThan instruction 0
+stop
+op mod opcode instruction 128
+
+
+# [Opcode decoder]
+
+jump 24 equal opcode 3
+jump 86 equal opcode 15
+jump 88 equal opcode 19
+jump 150 equal opcode 23
+jump 163 equal opcode 35
+jump 223 equal opcode 51
+jump 306 equal opcode 55
+jump 314 equal opcode 99
+jump 374 equal opcode 103
+jump 393 equal opcode 111
+jump 419 equal opcode 115
+end
+
+---------- [Opcode 3 - LOAD] ------------
+
+# [LOAD instruction decoder]
+
+op shr funct3 instruction 12
+op mod funct3 funct3 8
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv imm instruction 1048576
+op mod imm imm 4096
+
+# Sign-extend imm (I-type, 12-bit) first, before computing ptarget
+op idiv signbit imm 2048
+op mod signbit signbit 2
+jump 36 equal signbit 0
+op add imm imm -4096
+
+# Compute byte address = R[rs1] + imm
+read r1 registers rs1
+op add ptarget r1 imm
+
+# Byte → word index, then cell/slot
+op idiv word_index ptarget 4
+op idiv data_index word_index 64
+op add data_index data_index 1
+op mod data_slot word_index 64
+getlink data_ram data_index
+
+# Dispatch on funct3
+jump 49 equal funct3 0
+jump 58 equal funct3 1
+jump 67 equal funct3 2
+jump 70 equal funct3 4
+jump 76 equal funct3 5
+end
+
+# [lb] funct3 = 0 - load byte, sign-extended
+read r1 data_ram data_slot
+op mod byte_off ptarget 4
+op mul shift byte_off 8
+op shr r1 r1 shift
+op and r1 r1 0xFF
+op shr signbit r1 7
+jump 57 equal signbit 0
+op or r1 r1 0xFFFFFF00
+jump 82 always x false
+
+# [lh] funct3 = 1 - load halfword, sign-extended
+read r1 data_ram data_slot
+op mod byte_off ptarget 4
+op mul shift byte_off 8
+op shr r1 r1 shift
+op and r1 r1 0xFFFF
+op shr signbit r1 15
+jump 66 equal signbit 0
+op or r1 r1 0xFFFF0000
+jump 82 always x false
+
+# [lw] func3 = 2 - load word
+read r1 data_ram data_slot
+op and r1 r1 0xFFFFFFFF
+jump 82 always x false
+
+# [lbu] funct3 = 4 - load byte unsigned
+read r1 data_ram data_slot
+op mod byte_off ptarget 4
+op mul shift byte_off 8
+op shr r1 r1 shift
+op and r1 r1 0xFF
+jump 82 always x false
+
+# [lhu] funct3 = 5 - load halfword unsigned
+read r1 data_ram data_slot
+op mod byte_off ptarget 4
+op mul shift byte_off 8
+op shr r1 r1 shift
+op and r1 r1 0xFFFF
+jump 82 always x false
+
+# [load writeback]
+jump 84 equal rd 0
+write r1 registers rd
+op add pcounter pcounter 4
+end
+
+---------- [opcode 15 - FENCE / FENCE.I] -----------
+
+# No-op: single-core, in-order, no cache, no reordering.
+# TODO: becomes a memory barrier when multi-core is added.
+
+op add pcounter pcounter 4
+end
+
+---------- [opcode 19 - OP-IMM] ----------
+
+# [OP-IMM instruction decoder]
+op idiv funct3 instruction 4096
+op mod funct3 funct3 8
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv imm instruction 1048576
+op mod imm imm 4096
+op idiv funct7 instruction 33554432
+op mod funct7 funct7 128
+op idiv signbit imm 2048
+op mod signbit signbit 2
+jump 102 equal signbit 0
+op add imm imm -4096
+
+# funct3 dispatcher
+jump 111 equal funct3 0
+jump 114 equal funct3 1
+jump 118 equal funct3 2
+jump 121 equal funct3 3
+jump 126 equal funct3 4
+jump 129 equal funct3 5
+jump 140 equal funct3 6
+jump 143 equal funct3 7
+end
+
+# [addi] funct3 = 0 - add immediate
+read r1 registers rs1
+op add alu_result r1 imm
+jump 146 always x false
+
+# [slli] funct3 = 1 - logical shift left immediate
+read r1 registers rs1
+op and imm imm 0x1F
+op shl alu_result r1 imm
+jump 146 always x false
+
+# [slti] funct3 = 2 - signed "less than" comparison
+read r1 registers rs1
+op lessThan alu_result r1 imm
+jump 146 always x false
+
+# [stliu] funct3 = 3 - unsigned "less than" comparison
+read r1 registers rs1
+op and r1 r1 0xFFFFFFFF
+op and imm imm 0xFFFFFFFF
+op lessThan alu_result r1 imm
+jump 146 always x false
+
+# [xori] funct3 = 4 - logical exclusive OR (bit a bit)
+read r1 registers rs1
+op xor alu_result r1 imm
+jump 146 always x false
+
+# srli/srai funct7 dispacher
+jump 132 equal funct7 0
+jump 136 equal funct7 32
+end
+
+# [srli] funct3 = 5, funct7 = 0 - logical/unsigned shift right
+read r1 registers rs1
+op and imm imm 0x1F
+op ushr alu_result r1 imm
+jump 146 always x false
+
+# [srai] funct3 = 5, funct7 = 32 - aritimetical/signed shift right
+read r1 registers rs1
+op and imm imm 0x1F
+op shr alu_result r1 imm
+jump 146 always x false
+
+# [ori] funct3 = 6 - logical OR (bit a bit)
+read r1 registers rs1
+op or alu_result r1 imm
+jump 146 always x false
+
+# [andi] funct3 = 7 - logical AND (bit a bit
+read r1 registers rs1
+op and alu_result r1 imm
+jump 146 always x false
+
+# [OP-IMM writeback]
+jump 148 equal rd 0
+write alu_result registers rd
+op add pcounter pcounter 4
+end
+
+-------- [opcode 23 - AUIPC] ----------
+
+#[AUIPC instruction decoder + operation]
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv imm instruction 4096
+op shl imm imm 12
+op idiv signbit imm 2147483648
+op mod signbit signbit 2
+jump 158 equal signbit 0
+op add imm imm -4294967296
+op add imm pcounter imm
+jump 161 equal rd 0
+write imm registers rd
+op add pcounter pcounter 4
+end
+
+---------- [opcode 35 - STORE] ----------
+
+# [STORE instruction decoder]
+op idiv funct3 instruction 4096
+op mod funct3 funct3 8
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv rs2 instruction 1048576
+op mod rs2 rs2 32
+op idiv imm_hi instruction 33554432
+op mod imm_hi imm_hi 128
+op shl imm_hi imm_hi 5
+op idiv imm_lo instruction 128
+op mod imm_lo imm_lo 32
+op add imm imm_hi imm_lo
+op idiv signbit imm 2048
+op mod signbit signbit 2
+jump 179 equal signbit 0
+op add imm imm -4096
+read r1 registers rs1
+op add ptarget r1 imm
+op idiv word_index ptarget 4
+op idiv data_index word_index 64
+op add data_index data_index 1
+op mod data_slot word_index 64
+getlink data_ram data_index
+
+# funct3 dispatcher
+jump 190 equal funct3 0
+jump 204 equal funct3 1
+jump 218 equal funct3 2
+end
+
+# [sb] funct3 = 0 - store byte (read-modify-write)
+read r2 registers rs2
+op and r2 r2 0xFF
+op mod byte_off ptarget 4
+op mul shift byte_off 8
+read r3 data_ram data_slot
+set mask 0xFF
+op shl mask mask shift
+op not mask mask
+op and r3 r3 mask
+op shl r2 r2 shift
+op or r3 r3 r2
+write r3 data_ram data_slot
+op add pcounter pcounter 4
+end
+
+# [sh] funct3 = 1 - store halfword (read-modify-write)
+read r2 registers rs2
+op and r2 r2 0xFFFF
+op mod byte_off ptarget 4
+op mul shift byte_off 8
+read r3 data_ram data_slot
+set mask 0xFFFF
+op shl mask mask shift
+op not mask mask
+op and r3 r3 mask
+op shl r2 r2 shift
+op or r3 r3 r2
+write r3 data_ram data_slot
+op add pcounter pcounter 4
+end
+
+# [sw] funct3 = 2 - store word (direct write)
+read r2 registers rs2
+op and r2 r2 0xFFFFFFFF
+write r2 data_ram data_slot
+op add pcounter pcounter 4
+end
+
+---------- [opcode 51 - OP] ----------
+
+# [OP instruction decoder]
+op idiv funct3 instruction 4096
+op mod funct3 funct3 8
+op idiv funct7 instruction 33554432
+op mod funct7 funct7 128
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv rs2 instruction 1048576
+op mod rs2 rs2 32
+
+# funct3 dispatcher
+jump 242 equal funct3 0
+jump 253 equal funct3 1
+jump 259 equal funct3 2
+jump 265 equal funct3 3
+jump 273 equal funct3 4
+jump 279 equal funct3 5
+jump 290 equal funct3 6
+jump 296 equal funct3 7
+end
+
+# funct7 dispatcher (funct3 = 0)
+jump 245 equal funct7 0
+jump 249 equal funct7 32
+end
+
+# [add] (funct3 = 0, funct7 = 0)
+read r1 registers rs1
+read r2 registers rs2
+op add alu_result r1 r2
+jump 302 always x false
+
+# [sub] (funct3 = 0, funct7 = 32)
+read r1 registers rs1
+read r2 registers rs2
+op sub alu_result r1 r2
+jump 302 always x false
+
+# funct7 dispatcher (funct3 = 1)
+jump 255 equal funct7 0
+end
+
+# [sll] (funct3 = 1, funct7 = 0)
+read r1 registers rs1
+read r2 registers rs2
+op shl alu_result r1 r2
+jump 302 always x false
+
+# funct7 dispatcher (funct3 = 2)
+jump 272 equal funct7 0
+end
+
+# [slt] (funct3 = 2, funct7 = 0)
+read r1 registers rs1
+read r2 registers rs2
+op lessThan alu_result r1 r2
+jump 302 always x false
+
+# funct7 dispatcher (funct3 = 3)
+jump 267 equal funct7 0
+end
+
+# [sltu] (funct3 = 3, funct7 = 0)
+read r1 registers rs1
+read r2 registers rs2
+op and r1 r1 0xFFFFFFFF
+op and r2 r2 0xFFFFFFFF
+op lessThan alu_result r1 r2
+jump 302 always x false
+
+# funct7 dispatcher (funct3 = 4)
+jump 275 equal funct7 0
+end
+
+# [xor] (funct3 = 4, funct7 = 0)
+read r1 registers rs1
+read r2 registers rs2
+op xor alu_result r1 r2
+jump 302 always x false
+
+# funct7 dispatcher (funct3 = 5)
+jump 282 equal funct7 0
+jump 286 equal funct7 32
+end
+
+# [srl] (funct3 = 5, funct7 = 0)
+read r1 registers rs1
+read r2 registers rs2
+op ushr alu_result r1 r2
+jump 302 always x false
+
+# [sra] (funct3 = 5, funct7 = 32)
+read r1 registers rs1
+read r2 registers rs2
+op shr alu_result r1 r2
+jump 302 always x false
+
+# funct7 dispatcher (funct3 = 6)
+jump 292 equal funct7 0
+end
+
+# [or] (funct3 = 6, funct7 = 0)
+read r1 registers rs1
+read r2 registers rs2
+op or alu_result r1 r2
+jump 302 always x false
+
+# funct7 dispatcher (funct3 = 7)
+jump 383 equal funct7 0
+end
+
+# [and] (funct3 = 7, funct7 = 0)
+read r1 registers rs1
+read r2 registers rs2
+op and alu_result r1 r2
+jump 302 always x false
+
+# [OP writeback]
+jump 304 equal rd 0
+write alu_result registers rd
+op add pcounter pcounter 4
+end
+
+------------ [opcode 55 - LUI] ------------
+
+# [lui] - Load Upper Immediate
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv imm instruction 4096
+op shl imm imm 12
+jump 312 equal rd 0
+write imm registers rd
+op add pcounter pcounter 4
+end
+
+
+---------- [opcode 99 - BRANCH] -------------
+
+# BRANCH instruction decoder
+op idiv funct3 instruction 4096
+op mod funct3 funct3 8
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv rs2 instruction 1048576
+op mod rs2 rs2 32
+op idiv imm_12 instruction 2147483648
+op mod imm_12 imm_12 2
+op shl imm_12 imm_12 12
+op idiv imm_10_5 instruction 33554432
+op mod imm_10_5 imm_10_5 64
+op shl imm_10_5 imm_10_5 5
+op idiv imm_4_1 instruction 256
+op mod imm_4_1 imm_4_1 16
+op shl imm_4_1 imm_4_1 1
+op idiv bit7 instruction 128
+op mod bit7 bit7 2
+op shl bit7 bit7 11
+op add imm imm_10_5 imm_12
+op add imm imm imm_4_1
+op add imm imm bit7
+op idiv signbit imm 4096
+op mod signbit signbit 2
+jump 339 equal signbit 0
+op add imm imm -8192
+read r1 registers rs1
+read r2 registers rs2
+
+# funct3 dispatcher
+jump 348 equal funct3 0
+jump 351 equal funct3 1
+jump 354 equal funct3 4
+jump 357 equal funct3 5
+jump 360 equal funct3 6
+jump 365 equal funct3 7
+end
+
+# [beq] funct3 = 0 — branch if equal
+op equal condition r1 r2
+jump 370 equal condition 1
+jump 372 always x false
+
+# [bne] funct3 = 1 — branch if not equal
+op notEqual condition r1 r2
+jump 370 equal condition 1
+jump 372 always x false
+
+# [blt] funct3 = 4 — branch if less than (signed)
+op lessThan condition r1 r2
+jump 370 equal condition 1
+jump 372 always x false
+
+# [bge] funct3 = 5 — branch if greater than or equal (signed)
+op greaterThanEq condition r1 r2
+jump 370 equal condition 1
+jump 372 always x false
+
+# [bltu] funct3 = 6 — branch if less than (unsigned)
+op and r1 r1 0xFFFFFFFF
+op and r2 r2 0xFFFFFFFF
+op lessThan condition r1 r2
+jump 370 equal condition 1
+jump 372 always x false
+
+# [bgeu] funct3 = 7 — branch if greater than or equal (unsigned)
+op and r1 r1 0xFFFFFFFF
+op and r2 r2 0xFFFFFFFF
+op greaterThanEq condition r1 r2
+jump 370 equal condition 1
+jump 372 always x false
+
+# [is_true] branch taken
+op add pcounter pcounter imm
+end
+
+# [is_false] branch not taken
+op add pcounter pcounter 4
+end
+
+------------------- [opcode 103 - JALR] -----------------
+
+#[jarl] - Jump and Link Register
+
+# [JALR instruction decoder]
+op idiv funct3 instruction 4096
+op mod funct3 funct3 8
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv imm instruction 1048576
+op idiv signbit imm 2048
+op mod signbit signbit 2
+jump 385 equal signbit 0
+op add imm imm -4096
+read r1 registers rs1
+
+
+# target address calculation
+op add ptarget r1 imm
+op and ptarget ptarget 0xFFFFFFFE
+op add ret pcounter 4
+jump 391 equal rd 0
+write ret registers rd
+set pcounter ptarget
+end
+
+---------------- [opcode 111 - JAL]-----------------
+# [jal] - Jump and Link
+
+# [JAL instruction decoder]
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv imm_20 instruction 2147483648
+op mod imm_20 imm_20 2
+op idiv imm_10_1 instruction 2097152
+op mod imm_10_1 imm_10_1 1024
+op idiv imm_11 instruction 1048576
+op mod imm_11 imm_11 2
+op idiv imm_19_12 instruction 4096
+op mod imm_19_12 imm_19_12 256
+op shl imm_20 imm_20 20
+op shl imm_19_12 imm_19_12 12
+op shl imm_11 imm_11 11
+op shl imm_10_1 imm_10_1 1
+op add imm imm_20 imm_19_12
+op add imm imm imm_11
+op add imm imm imm_10_1
+op idiv signbit imm 1048576
+op mod signbit signbit 2
+jump 414 equal signbit 0
+op add imm imm -2097152
+
+[address calculation]
+op add ret pcounter 4
+jump 417 equal rd 0
+write ret registers rd
+op add pcounter pcounter imm
+end
+
+---------------------- [opcode 115 - SYSTEM]------------------------------
+op idiv funct3 instruction 4096
+op mod funct3 funct3 8
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv funct12 instruction 1048576
+op mod funct12 funct12 4096
+jump 436 equal funct3 0
+jump 435 equal funct3 1
+jump 435 equal funct3 2
+jump 435 equal funct3 3
+jump 435 equal funct3 4
+jump 435 equal funct3 5
+jump 435 equal funct3 6
+jump 435 equal funct3 7
+stop
+jump 438 equal funct12 0
+jump 438 equal funct12 1
+stop
