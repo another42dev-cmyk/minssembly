@@ -74,27 +74,55 @@ bss_done:
 1:  j 1b
 """
 
+ARCH_MAP = {
+    "i": "rv32i",
+    "im": "rv32im",
+    "ima": "rv32ima",
+    "imac": "rv32imac",
+    "izicsr": "rv32i_zicsr",
+    "im_zicsr": "rv32im_zicsr",
+    "ima_zicsr": "rv32ima_zicsr",
+    "imac_zicsr": "rv32imac_zicsr",
+    "izifencei": "rv32i_zifencei",
+    "izicsr_zifencei": "rv32i_zicsr_zifencei",
+    "imac_zicsr_zifencei": "rv32imac_zicsr_zifencei",
+    # Full names pass through
+    "rv32i": "rv32i",
+    "rv32im": "rv32im",
+    "rv32ima": "rv32ima",
+    "rv32imac": "rv32imac",
+    "rv32i_zicsr": "rv32i_zicsr",
+    "rv32im_zicsr": "rv32im_zicsr",
+    "rv32ima_zicsr": "rv32ima_zicsr",
+    "rv32imac_zicsr": "rv32imac_zicsr",
+}
 
-def generate_binary_bits(c_filename, output_txt_filename):
-    # Define names for intermediate files
+
+def generate_binary_bits(c_filename, output_txt_filename, arch="rv32im"):
+    # Validate / normalize arch name
+    arch_lower = arch.lower()
+    if arch_lower not in ARCH_MAP:
+        print(f"ERROR: Unknown ISA '{arch}'. Valid options: {', '.join(sorted(ARCH_MAP))}")
+        sys.exit(1)
+    march = ARCH_MAP[arch_lower]
+
     obj_filename = "temp_main.o"
     bin_filename = "temp_instructions.bin"
-    
-    # Write crt0.S and link.ld to temp files
+
     with open("temp_crt0.S", "w") as f:
         f.write(CRT0_ASM)
     with open("temp_link.ld", "w") as f:
         f.write(LINKER_SCRIPT)
 
     try:
-        print(f"Compiling {c_filename}...")
-        print(f"Compiling {c_filename} for RISC-V 32 with Clang...")
-        # Compile C to object (RICV32I)
+        print(f"Compiling {c_filename} for {march}...")
+
+        # Compile C to object with selected ISA
         subprocess.run(
             [
                 "clang",
                 "--target=riscv32-unknown-elf",
-                "-march=rv32i",
+                f"-march={march}",
                 "-mabi=ilp32",
                 "-nostdlib",
                 "-O1",
@@ -105,8 +133,8 @@ def generate_binary_bits(c_filename, output_txt_filename):
             ],
             check=True
         )
-        
-         # Compile crt0.S to object
+
+        # Compile crt0.S (always base rv32i — crt0 only uses I instructions)
         subprocess.run(
             [
                 "clang",
@@ -117,7 +145,7 @@ def generate_binary_bits(c_filename, output_txt_filename):
                 "-mno-relax",
                 "-c", "temp_crt0.S",
                 "-o", "temp_crt0.o"
-            ], 
+            ],
             check=True
         )
 
@@ -134,22 +162,19 @@ def generate_binary_bits(c_filename, output_txt_filename):
         )
 
         print("Extracting raw instruction bytes...")
-        # Step 2: Use llvm-objcopy to strip only the .text section
         subprocess.run(
             [
                 "llvm-objcopy",
                 "-O", "binary",
                 "temp_elf",
                 bin_filename
-            ], 
+            ],
             check=True
         )
-        
-        print(f"Converting bytes to human-readable bits string...")
-        # 2. Read the raw binary file bytes
+
         with open(bin_filename, "rb") as f:
             bytes_data = f.read()
-        
+
         ram_cells = int(os.environ.get("RAM_CELLS", "16"))
         max_bytes = ram_cells * 256
         if len(bytes_data) > max_bytes:
@@ -159,7 +184,6 @@ def generate_binary_bits(c_filename, output_txt_filename):
 
         print(f"Binary size: {len(bytes_data)} bytes ({len(bytes_data)//4} instructions)")
 
-        # 3. Process every 4 bytes (32-bit chunk) into a text string of 0s and 1s
         bit_lines = []
         bit_lines.append("set cell_index 0")
         bit_lines.append("set slot_index 0")
@@ -176,34 +200,33 @@ def generate_binary_bits(c_filename, output_txt_filename):
                 bit_lines.append("op add cell_index cell_index 1")
                 bit_lines.append("select slot_index greaterThan slot_index 63 0 slot_index")
                 bit_lines.append("getlink ram cell_index")
-        # Sentinel, so that the cpu doesn't read data/random values as instructions at the boundary.
         bit_lines.append("write 0 ram slot_index")
         bit_lines.append("stop")
-        
-        # 4. Write pure, clean lines directly to your final text file
+
         with open(output_txt_filename, "w") as f:
             f.write("\n".join(bit_lines) + "\n")
 
         print(f"Success! Clean bit streams saved to: {output_txt_filename}")
 
     except subprocess.CalledProcessError as e:
-            print(f"Error during compilarion or extraction: {e}")
+        print(f"Error during compilation or extraction: {e}")
 
     finally:
-        # Clean up the messy temporary files automatically
         for temp_file in [obj_filename, bin_filename, "temp_crt0.S",
                           "temp_link.ld", "temp_crt0.o", "temp_elf"]:
             if os.path.exists(temp_file):
                 os.remove(temp_file)
-        
-# Run the process
+
+
 if __name__ == "__main__":
     if len(sys.argv) < 3:
-        print("Correct use: ./minssembly <C_codefile> <output file name>")
+        print("Usage: ./minssembly.py <C_codefile> <output_file> [isa]")
+        print("  isa options: i, im, ima, imac, izicsr, im_zicsr, ima_zicsr, imac_zicsr, rv32imac_zicsr, ...")
+        print("  default: im (rv32i)")
         sys.exit(1)
-    
-    #Capture the direct names for the command line arguments
+
     input_file = sys.argv[1]
     output_file = sys.argv[2]
+    arch = sys.argv[3] if len(sys.argv) > 3 else "rv32i"
 
-    generate_binary_bits(input_file, output_file)
+    generate_binary_bits(input_file, output_file, arch=arch)

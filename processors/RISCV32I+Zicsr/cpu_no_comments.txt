@@ -1,0 +1,652 @@
+wait 0
+getlink registers 0
+getlink csr_registers 1
+select pcounter strictEqual pcounter null 0 pcounter
+op idiv word_index pcounter 4
+op idiv instr_index word_index 64
+op add instr_index instr_index 2
+op mod instr_addr word_index 64
+getlink instr_ram instr_index
+read instruction instr_ram instr_addr
+jump 14 greaterThan instruction 0
+set trap_cause 2
+set trap_val 0
+jump 29 always
+op mod opcode instruction 128
+jump 46 equal opcode 3
+jump 135 equal opcode 15
+jump 137 equal opcode 19
+jump 207 equal opcode 23
+jump 220 equal opcode 35
+jump 299 equal opcode 51
+jump 400 equal opcode 55
+jump 408 equal opcode 99
+jump 476 equal opcode 103
+jump 500 equal opcode 111
+jump 532 equal opcode 115
+set trap_cause 2
+set trap_val instruction
+jump 29 always
+write pcounter csr_registers 5
+write trap_cause csr_registers 6
+write trap_val csr_registers 7
+read mstatus csr_registers 0
+op idiv mstatus_mie mstatus 8
+op mod mstatus_mie mstatus_mie 2
+op shl mstatus_mie mstatus_mie 7
+op and mstatus mstatus 0xFFFFE777
+op or mstatus mstatus mstatus_mie
+op or mstatus mstatus 0x1800
+write mstatus csr_registers 0
+read mtvec csr_registers 3
+op and mtvec mtvec 0xFFFFFFFC
+jump 45 equal mtvec 0
+set pcounter mtvec
+end
+stop
+op shr funct3 instruction 12
+op mod funct3 funct3 8
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv imm instruction 1048576
+op mod imm imm 4096
+op idiv signbit imm 2048
+op mod signbit signbit 2
+jump 58 equal signbit 0
+op add imm imm -4096
+read r1 registers rs1
+op add ptarget r1 imm
+jump 68 equal funct3 0
+jump 70 equal funct3 1
+jump 80 equal funct3 2
+jump 69 equal funct3 4
+jump 75 equal funct3 5
+set trap_cause 2
+set trap_val instruction
+jump 29 always
+jump 85 always
+jump 85 always
+op and align_check ptarget 1
+jump 85 equal align_check 0
+set trap_cause 4
+set trap_val ptarget
+jump 29 always
+op and align_check ptarget 1
+jump 85 equal align_check 0
+set trap_cause 4
+set trap_val ptarget
+jump 29 always
+op and align_check ptarget 3
+jump 85 equal align_check 0
+set trap_cause 4
+set trap_val ptarget
+jump 29 always
+op idiv word_index ptarget 4
+op idiv data_index word_index 64
+op add data_index data_index 2
+op mod data_slot word_index 64
+getlink data_ram data_index
+jump 98 equal funct3 0
+jump 107 equal funct3 1
+jump 116 equal funct3 2
+jump 119 equal funct3 4
+jump 125 equal funct3 5
+set trap_cause 2
+set trap_val instruction
+jump 29 always
+read r1 data_ram data_slot
+op mod byte_off ptarget 4
+op mul shift byte_off 8
+op shr r1 r1 shift
+op and r1 r1 0xFF
+op shr signbit r1 7
+jump 131 equal signbit 0
+op or r1 r1 0xFFFFFF00
+jump 131 always
+read r1 data_ram data_slot
+op mod byte_off ptarget 4
+op mul shift byte_off 8
+op shr r1 r1 shift
+op and r1 r1 0xFFFF
+op shr signbit r1 15
+jump 131 equal signbit 0
+op or r1 r1 0xFFFF0000
+jump 131 always
+read r1 data_ram data_slot
+op and r1 r1 0xFFFFFFFF
+jump 131 always
+read r1 data_ram data_slot
+op mod byte_off ptarget 4
+op mul shift byte_off 8
+op shr r1 r1 shift
+op and r1 r1 0xFF
+jump 131 always
+read r1 data_ram data_slot
+op mod byte_off ptarget 4
+op mul shift byte_off 8
+op shr r1 r1 shift
+op and r1 r1 0xFFFF
+jump 131 always
+jump 133 equal rd 0
+write r1 registers rd
+op add pcounter pcounter 4
+end
+op add pcounter pcounter 4
+end
+op idiv funct3 instruction 4096
+op mod funct3 funct3 8
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv imm instruction 1048576
+op mod imm imm 4096
+op idiv funct7 instruction 33554432
+op mod funct7 funct7 128
+op idiv signbit imm 2048
+op mod signbit signbit 2
+jump 151 equal signbit 0
+op add imm imm -4096
+jump 162 equal funct3 0
+jump 165 equal funct3 1
+jump 173 equal funct3 2
+jump 176 equal funct3 3
+jump 181 equal funct3 4
+jump 184 equal funct3 5
+jump 197 equal funct3 6
+jump 200 equal funct3 7
+set trap_cause 2
+set trap_val instruction
+jump 29 always
+read r1 registers rs1
+op add alu_result r1 imm
+jump 203 always
+jump 169 equal funct7 0
+set trap_cause 2
+set trap_val instruction
+jump 29 always
+read r1 registers rs1
+op and imm imm 0x1F
+op shl alu_result r1 imm
+jump 203 always
+read r1 registers rs1
+op lessThan alu_result r1 imm
+jump 203 always
+read r1 registers rs1
+op and r1 r1 0xFFFFFFFF
+op and imm imm 0xFFFFFFFF
+op lessThan alu_result r1 imm
+jump 203 always
+read r1 registers rs1
+op xor alu_result r1 imm
+jump 203 always
+jump 189 equal funct7 0
+jump 193 equal funct7 32
+set trap_cause 2
+set trap_val instruction
+jump 29 always
+read r1 registers rs1
+op and imm imm 0x1F
+op ushr alu_result r1 imm
+jump 203 always
+read r1 registers rs1
+op and imm imm 0x1F
+op shr alu_result r1 imm
+jump 203 always
+read r1 registers rs1
+op or alu_result r1 imm
+jump 203 always
+read r1 registers rs1
+op and alu_result r1 imm
+jump 203 always
+jump 205 equal rd 0
+write alu_result registers rd
+op add pcounter pcounter 4
+end
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv imm instruction 4096
+op shl imm imm 12
+op idiv signbit imm 2147483648
+op mod signbit signbit 2
+jump 215 equal signbit 0
+op add imm imm -4294967296
+op add imm pcounter imm
+jump 218 equal rd 0
+write imm registers rd
+op add pcounter pcounter 4
+end
+op idiv funct3 instruction 4096
+op mod funct3 funct3 8
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv rs2 instruction 1048576
+op mod rs2 rs2 32
+op idiv imm_hi instruction 33554432
+op mod imm_hi imm_hi 128
+op shl imm_hi imm_hi 5
+op idiv imm_lo instruction 128
+op mod imm_lo imm_lo 32
+op add imm imm_hi imm_lo
+op idiv signbit imm 2048
+op mod signbit signbit 2
+jump 236 equal signbit 0
+op add imm imm -4096
+read r1 registers rs1
+op add ptarget r1 imm
+jump 244 equal funct3 0
+jump 245 equal funct3 1
+jump 250 equal funct3 2
+set trap_cause 2
+set trap_val instruction
+jump 29 always
+jump 255 always
+op and align_check ptarget 1
+jump 255 equal align_check 0
+set trap_cause 6
+set trap_val ptarget
+jump 29 always
+op and align_check ptarget 3
+jump 255 equal align_check 0
+set trap_cause 6
+set trap_val ptarget
+jump 29 always
+op idiv word_index ptarget 4
+op idiv data_index word_index 64
+op add data_index data_index 2
+op mod data_slot word_index 64
+getlink data_ram data_index
+jump 266 equal funct3 0
+jump 280 equal funct3 1
+jump 294 equal funct3 2
+set trap_cause 2
+set trap_val instruction
+jump 29 always
+read r2 registers rs2
+op and r2 r2 0xFF
+op mod byte_off ptarget 4
+op mul shift byte_off 8
+read r3 data_ram data_slot
+set mask 0xFF
+op shl mask mask shift
+op not mask mask
+op and r3 r3 mask
+op shl r2 r2 shift
+op or r3 r3 r2
+write r3 data_ram data_slot
+op add pcounter pcounter 4
+end
+read r2 registers rs2
+op and r2 r2 0xFFFF
+op mod byte_off ptarget 4
+op mul shift byte_off 8
+read r3 data_ram data_slot
+set mask 0xFFFF
+op shl mask mask shift
+op not mask mask
+op and r3 r3 mask
+op shl r2 r2 shift
+op or r3 r3 r2
+write r3 data_ram data_slot
+op add pcounter pcounter 4
+end
+read r2 registers rs2
+op and r2 r2 0xFFFFFFFF
+write r2 data_ram data_slot
+op add pcounter pcounter 4
+end
+op idiv funct3 instruction 4096
+op mod funct3 funct3 8
+op idiv funct7 instruction 33554432
+op mod funct7 funct7 128
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv rs2 instruction 1048576
+op mod rs2 rs2 32
+jump 320 equal funct3 0
+jump 333 equal funct3 1
+jump 341 equal funct3 2
+jump 349 equal funct3 3
+jump 359 equal funct3 4
+jump 367 equal funct3 5
+jump 380 equal funct3 6
+jump 388 equal funct3 7
+set trap_cause 2
+set trap_val instruction
+jump 29 always
+jump 325 equal funct7 0
+jump 329 equal funct7 32
+set trap_cause 2
+set trap_val instruction
+jump 29 always
+read r1 registers rs1
+read r2 registers rs2
+op add alu_result r1 r2
+jump 396 always
+read r1 registers rs1
+read r2 registers rs2
+op sub alu_result r1 r2
+jump 396 always
+jump 337 equal funct7 0
+set trap_cause 2
+set trap_val instruction
+jump 29 always
+read r1 registers rs1
+read r2 registers rs2
+op shl alu_result r1 r2
+jump 396 always
+jump 345 equal funct7 0
+set trap_cause 2
+set trap_val instruction
+jump 29 always
+read r1 registers rs1
+read r2 registers rs2
+op lessThan alu_result r1 r2
+jump 396 always
+jump 353 equal funct7 0
+set trap_cause 2
+set trap_val instruction
+jump 29 always
+read r1 registers rs1
+read r2 registers rs2
+op and r1 r1 0xFFFFFFFF
+op and r2 r2 0xFFFFFFFF
+op lessThan alu_result r1 r2
+jump 396 always
+jump 363 equal funct7 0
+set trap_cause 2
+set trap_val instruction
+jump 29 always
+read r1 registers rs1
+read r2 registers rs2
+op xor alu_result r1 r2
+jump 396 always
+jump 372 equal funct7 0
+jump 376 equal funct7 32
+set trap_cause 2
+set trap_val instruction
+jump 29 always
+read r1 registers rs1
+read r2 registers rs2
+op ushr alu_result r1 r2
+jump 396 always
+read r1 registers rs1
+read r2 registers rs2
+op shr alu_result r1 r2
+jump 396 always
+jump 384 equal funct7 0
+set trap_cause 2
+set trap_val instruction
+jump 29 always
+read r1 registers rs1
+read r2 registers rs2
+op or alu_result r1 r2
+jump 396 always
+jump 392 equal funct7 0
+set trap_cause 2
+set trap_val instruction
+jump 29 always
+read r1 registers rs1
+read r2 registers rs2
+op and alu_result r1 r2
+jump 396 always
+jump 398 equal rd 0
+write alu_result registers rd
+op add pcounter pcounter 4
+end
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv imm instruction 4096
+op shl imm imm 12
+jump 406 equal rd 0
+write imm registers rd
+op add pcounter pcounter 4
+end
+op idiv funct3 instruction 4096
+op mod funct3 funct3 8
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv rs2 instruction 1048576
+op mod rs2 rs2 32
+op idiv imm_12 instruction 2147483648
+op mod imm_12 imm_12 2
+op shl imm_12 imm_12 12
+op idiv imm_10_5 instruction 33554432
+op mod imm_10_5 imm_10_5 64
+op shl imm_10_5 imm_10_5 5
+op idiv imm_4_1 instruction 256
+op mod imm_4_1 imm_4_1 16
+op shl imm_4_1 imm_4_1 1
+op idiv bit7 instruction 128
+op mod bit7 bit7 2
+op shl bit7 bit7 11
+op add imm imm_10_5 imm_12
+op add imm imm imm_4_1
+op add imm imm bit7
+op idiv signbit imm 4096
+op mod signbit signbit 2
+jump 433 equal signbit 0
+op add imm imm -8192
+read r1 registers rs1
+read r2 registers rs2
+jump 444 equal funct3 0
+jump 447 equal funct3 1
+jump 450 equal funct3 4
+jump 453 equal funct3 5
+jump 456 equal funct3 6
+jump 461 equal funct3 7
+set trap_cause 2
+set trap_val instruction
+jump 29 always
+op equal condition r1 r2
+jump 466 equal condition 1
+jump 474 always
+op notEqual condition r1 r2
+jump 466 equal condition 1
+jump 474 always
+op lessThan condition r1 r2
+jump 466 equal condition 1
+jump 474 always
+op greaterThanEq condition r1 r2
+jump 466 equal condition 1
+jump 474 always
+op and r1 r1 0xFFFFFFFF
+op and r2 r2 0xFFFFFFFF
+op lessThan condition r1 r2
+jump 466 equal condition 1
+jump 474 always
+op and r1 r1 0xFFFFFFFF
+op and r2 r2 0xFFFFFFFF
+op greaterThanEq condition r1 r2
+jump 466 equal condition 1
+jump 474 always
+op add ptarget pcounter imm
+op and align_check ptarget 3
+jump 472 equal align_check 0
+set trap_cause 0
+set trap_val ptarget
+jump 29 always
+set pcounter ptarget
+end
+op add pcounter pcounter 4
+end
+op idiv funct3 instruction 4096
+op mod funct3 funct3 8
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv imm instruction 1048576
+op idiv signbit imm 2048
+op mod signbit signbit 2
+jump 487 equal signbit 0
+op add imm imm -4096
+read r1 registers rs1
+op add ptarget r1 imm
+op and ptarget ptarget 0xFFFFFFFE
+op and align_check ptarget 3
+jump 495 equal align_check 0
+set trap_cause 0
+set trap_val ptarget
+jump 29 always
+op add ret pcounter 4
+jump 498 equal rd 0
+write ret registers rd
+set pcounter ptarget
+end
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv imm_20 instruction 2147483648
+op mod imm_20 imm_20 2
+op idiv imm_10_1 instruction 2097152
+op mod imm_10_1 imm_10_1 1024
+op idiv imm_11 instruction 1048576
+op mod imm_11 imm_11 2
+op idiv imm_19_12 instruction 4096
+op mod imm_19_12 imm_19_12 256
+op shl imm_20 imm_20 20
+op shl imm_19_12 imm_19_12 12
+op shl imm_11 imm_11 11
+op shl imm_10_1 imm_10_1 1
+op add imm imm_20 imm_19_12
+op add imm imm imm_11
+op add imm imm imm_10_1
+op idiv signbit imm 1048576
+op mod signbit signbit 2
+jump 521 equal signbit 0
+op add imm imm -2097152
+op add ptarget pcounter imm
+op and align_check ptarget 3
+jump 527 equal align_check 0
+set trap_cause 0
+set trap_val ptarget
+jump 29 always
+op add ret pcounter 4
+jump 530 equal rd 0
+write ret registers rd
+set pcounter ptarget
+end
+op idiv funct3 instruction 4096
+op mod funct3 funct3 8
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv csr_addr instruction 1048576
+op mod csr_addr csr_addr 4096
+jump 551 equal funct3 0
+jump 578 equal funct3 1
+jump 578 equal funct3 2
+jump 578 equal funct3 3
+jump 578 equal funct3 5
+jump 578 equal funct3 6
+jump 578 equal funct3 7
+set trap_cause 2
+set trap_val instruction
+jump 29 always
+end
+jump 558 equal csr_addr 0
+jump 561 equal csr_addr 1
+jump 564 equal csr_addr 770
+jump 576 equal csr_addr 261
+set trap_cause 2
+set trap_val instruction
+jump 29 always
+set trap_cause 11
+set trap_val 0
+jump 29 always
+set trap_cause 3
+set trap_val 0
+jump 29 always
+read mepc csr_registers 5
+read mstatus csr_registers 0
+op idiv mpie mstatus 128
+op mod mpie mpie 2
+op and mstatus mstatus 0xFFFFFFF7
+op shl mpie mpie 3
+op or mstatus mstatus mpie
+op or mstatus mstatus 0x80
+op and mstatus mstatus 0xFFFFE7FF
+write mstatus csr_registers 0
+set pcounter mepc
+end
+op add pcounter pcounter 4
+end
+jump 591 equal csr_addr 768
+jump 593 equal csr_addr 769
+jump 596 equal csr_addr 772
+jump 598 equal csr_addr 773
+jump 600 equal csr_addr 832
+jump 602 equal csr_addr 833
+jump 604 equal csr_addr 834
+jump 606 equal csr_addr 835
+jump 608 equal csr_addr 836
+jump 610 equal csr_addr 3860
+set trap_cause 2
+set trap_val instruction
+jump 29 always
+set csr_slot 0
+jump 617 always
+set csr_slot 1
+set csr_old 0x40001100
+jump 644 always
+set csr_slot 2
+jump 617 always
+set csr_slot 3
+jump 617 always
+set csr_slot 4
+jump 617 always
+set csr_slot 5
+jump 617 always
+set csr_slot 6
+jump 617 always
+set csr_slot 7
+jump 617 always
+set csr_slot 8
+jump 617 always
+jump 647 equal funct3 1
+jump 647 equal funct3 5
+jump 614 equal rs1 0
+jump 647 always
+set csr_slot 9
+set csr_old 0
+jump 644 always
+read csr_old csr_registers csr_slot
+op and csr_old csr_old 0xFFFFFFFF
+jump 632 greaterThanEq funct3 5
+read csr_operand registers rs1
+op and csr_operand csr_operand 0xFFFFFFFF
+jump 627 equal funct3 1
+jump 644 equal rs1 0
+jump 629 equal funct3 3
+op or csr_new csr_old csr_operand
+jump 642 always
+set csr_new csr_operand
+jump 642 always
+op not csr_not csr_operand
+op and csr_new csr_old csr_not
+jump 642 always
+jump 637 equal funct3 5
+jump 644 equal rs1 0
+jump 639 equal funct3 7
+op or csr_new csr_old rs1
+jump 642 always
+set csr_new rs1
+jump 642 always
+op not csr_not rs1
+op and csr_new csr_old csr_not
+jump 642 always
+op and csr_new csr_new 0xFFFFFFFF
+write csr_new csr_registers csr_slot
+jump 650 equal rd 0
+write csr_old registers rd
+jump 650 always
+set trap_cause 2
+set trap_val instruction
+jump 29 always
+op add pcounter pcounter 4
+end
