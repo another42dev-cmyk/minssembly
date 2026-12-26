@@ -1,0 +1,546 @@
+wait 0
+set resv_valid 0
+set resv_addr 0
+getlink registers 0
+select pcounter strictEqual pcounter null 0 pcounter
+op idiv word_index pcounter 4
+op idiv instr_index word_index 64
+op add instr_index instr_index 1
+op mod instr_addr word_index 64
+getlink instr_ram instr_index
+read instruction instr_ram instr_addr
+jump 13 greaterThan instruction 0
+stop
+op mod opcode instruction 128
+jump 27 equal opcode 3
+jump 89 equal opcode 15
+jump 91 equal opcode 19
+jump 153 equal opcode 23
+jump 166 equal opcode 35
+jump 229 equal opcode 51
+jump 312 equal opcode 55
+jump 320 equal opcode 99
+jump 380 equal opcode 103
+jump 399 equal opcode 111
+jump 425 equal opcode 115
+jump 445 equal opcode 47
+end
+op shr funct3 instruction 12
+op mod funct3 funct3 8
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv imm instruction 1048576
+op mod imm imm 4096
+op idiv signbit imm 2048
+op mod signbit signbit 2
+jump 39 equal signbit 0
+op add imm imm -4096
+read r1 registers rs1
+op add ptarget r1 imm
+op idiv word_index ptarget 4
+op idiv data_index word_index 64
+op add data_index data_index 1
+op mod data_slot word_index 64
+getlink data_ram data_index
+jump 52 equal funct3 0
+jump 61 equal funct3 1
+jump 70 equal funct3 2
+jump 73 equal funct3 4
+jump 79 equal funct3 5
+end
+read r1 data_ram data_slot
+op mod byte_off ptarget 4
+op mul shift byte_off 8
+op shr r1 r1 shift
+op and r1 r1 0xFF
+op shr signbit r1 7
+jump 85 equal signbit 0
+op or r1 r1 0xFFFFFF00
+jump 85 always x false
+read r1 data_ram data_slot
+op mod byte_off ptarget 4
+op mul shift byte_off 8
+op shr r1 r1 shift
+op and r1 r1 0xFFFF
+op shr signbit r1 15
+jump 85 equal signbit 0
+op or r1 r1 0xFFFF0000
+jump 85 always x false
+read r1 data_ram data_slot
+op and r1 r1 0xFFFFFFFF
+jump 85 always x false
+read r1 data_ram data_slot
+op mod byte_off ptarget 4
+op mul shift byte_off 8
+op shr r1 r1 shift
+op and r1 r1 0xFF
+jump 85 always x false
+read r1 data_ram data_slot
+op mod byte_off ptarget 4
+op mul shift byte_off 8
+op shr r1 r1 shift
+op and r1 r1 0xFFFF
+jump 85 always x false
+jump 87 equal rd 0
+write r1 registers rd
+op add pcounter pcounter 4
+end
+op add pcounter pcounter 4
+end
+op idiv funct3 instruction 4096
+op mod funct3 funct3 8
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv imm instruction 1048576
+op mod imm imm 4096
+op idiv funct7 instruction 33554432
+op mod funct7 funct7 128
+op idiv signbit imm 2048
+op mod signbit signbit 2
+jump 105 equal signbit 0
+op add imm imm -4096
+jump 114 equal funct3 0
+jump 117 equal funct3 1
+jump 121 equal funct3 2
+jump 124 equal funct3 3
+jump 129 equal funct3 4
+jump 132 equal funct3 5
+jump 143 equal funct3 6
+jump 146 equal funct3 7
+end
+read r1 registers rs1
+op add alu_result r1 imm
+jump 149 always x false
+read r1 registers rs1
+op and imm imm 0x1F
+op shl alu_result r1 imm
+jump 149 always x false
+read r1 registers rs1
+op lessThan alu_result r1 imm
+jump 149 always x false
+read r1 registers rs1
+op and r1 r1 0xFFFFFFFF
+op and imm imm 0xFFFFFFFF
+op lessThan alu_result r1 imm
+jump 149 always x false
+read r1 registers rs1
+op xor alu_result r1 imm
+jump 149 always x false
+jump 135 equal funct7 0
+jump 139 equal funct7 32
+end
+read r1 registers rs1
+op and imm imm 0x1F
+op ushr alu_result r1 imm
+jump 149 always x false
+read r1 registers rs1
+op and imm imm 0x1F
+op shr alu_result r1 imm
+jump 149 always x false
+read r1 registers rs1
+op or alu_result r1 imm
+jump 149 always x false
+read r1 registers rs1
+op and alu_result r1 imm
+jump 149 always x false
+jump 151 equal rd 0
+write alu_result registers rd
+op add pcounter pcounter 4
+end
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv imm instruction 4096
+op shl imm imm 12
+op idiv signbit imm 2147483648
+op mod signbit signbit 2
+jump 161 equal signbit 0
+op add imm imm -4294967296
+op add imm pcounter imm
+jump 164 equal rd 0
+write imm registers rd
+op add pcounter pcounter 4
+end
+op idiv funct3 instruction 4096
+op mod funct3 funct3 8
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv rs2 instruction 1048576
+op mod rs2 rs2 32
+op idiv imm_hi instruction 33554432
+op mod imm_hi imm_hi 128
+op shl imm_hi imm_hi 5
+op idiv imm_lo instruction 128
+op mod imm_lo imm_lo 32
+op add imm imm_hi imm_lo
+op idiv signbit imm 2048
+op mod signbit signbit 2
+jump 182 equal signbit 0
+op add imm imm -4096
+read r1 registers rs1
+op add ptarget r1 imm
+op idiv word_index ptarget 4
+op idiv data_index word_index 64
+op add data_index data_index 1
+op mod data_slot word_index 64
+getlink data_ram data_index
+jump 193 equal funct3 0
+jump 208 equal funct3 1
+jump 223 equal funct3 2
+end
+read r2 registers rs2
+op and r2 r2 0xFF
+op mod byte_off ptarget 4
+op mul shift byte_off 8
+read r3 data_ram data_slot
+set mask 0xFF
+op shl mask mask shift
+op not mask mask b
+op and r3 r3 mask
+op shl r2 r2 shift
+op or r3 r3 r2
+write r3 data_ram data_slot
+set resv_valid 0
+op add pcounter pcounter 4
+end
+read r2 registers rs2
+op and r2 r2 0xFFFF
+op mod byte_off ptarget 4
+op mul shift byte_off 8
+read r3 data_ram data_slot
+set mask 0xFFFF
+op shl mask mask shift
+op not mask mask b
+op and r3 r3 mask
+op shl r2 r2 shift
+op or r3 r3 r2
+write r3 data_ram data_slot
+set resv_valid 0
+op add pcounter pcounter 4
+end
+read r2 registers rs2
+op and r2 r2 0xFFFFFFFF
+write r2 data_ram data_slot
+set resv_valid 0
+op add pcounter pcounter 4
+end
+op idiv funct3 instruction 4096
+op mod funct3 funct3 8
+op idiv funct7 instruction 33554432
+op mod funct7 funct7 128
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv rs2 instruction 1048576
+op mod rs2 rs2 32
+jump 248 equal funct3 0
+jump 259 equal funct3 1
+jump 265 equal funct3 2
+jump 271 equal funct3 3
+jump 279 equal funct3 4
+jump 285 equal funct3 5
+jump 296 equal funct3 6
+jump 302 equal funct3 7
+end
+jump 251 equal funct7 0
+jump 255 equal funct7 32
+end
+read r1 registers rs1
+read r2 registers rs2
+op add alu_result r1 r2
+jump 308 always x false
+read r1 registers rs1
+read r2 registers rs2
+op sub alu_result r1 r2
+jump 308 always x false
+jump 261 equal funct7 0
+end
+read r1 registers rs1
+read r2 registers rs2
+op shl alu_result r1 r2
+jump 308 always x false
+jump 267 equal funct7 0
+end
+read r1 registers rs1
+read r2 registers rs2
+op lessThan alu_result r1 r2
+jump 308 always x false
+jump 273 equal funct7 0
+end
+read r1 registers rs1
+read r2 registers rs2
+op and r1 r1 0xFFFFFFFF
+op and r2 r2 0xFFFFFFFF
+op lessThan alu_result r1 r2
+jump 308 always x false
+jump 281 equal funct7 0
+end
+read r1 registers rs1
+read r2 registers rs2
+op xor alu_result r1 r2
+jump 308 always x false
+jump 288 equal funct7 0
+jump 292 equal funct7 32
+end
+read r1 registers rs1
+read r2 registers rs2
+op ushr alu_result r1 r2
+jump 308 always x false
+read r1 registers rs1
+read r2 registers rs2
+op shr alu_result r1 r2
+jump 308 always x false
+jump 298 equal funct7 0
+end
+read r1 registers rs1
+read r2 registers rs2
+op or alu_result r1 r2
+jump 308 always x false
+jump 304 equal funct7 0
+end
+read r1 registers rs1
+read r2 registers rs2
+op and alu_result r1 r2
+jump 308 always x false
+jump 310 equal rd 0
+write alu_result registers rd
+op add pcounter pcounter 4
+end
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv imm instruction 4096
+op shl imm imm 12
+jump 318 equal rd 0
+write imm registers rd
+op add pcounter pcounter 4
+end
+op idiv funct3 instruction 4096
+op mod funct3 funct3 8
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv rs2 instruction 1048576
+op mod rs2 rs2 32
+op idiv imm_12 instruction 2147483648
+op mod imm_12 imm_12 2
+op shl imm_12 imm_12 12
+op idiv imm_10_5 instruction 33554432
+op mod imm_10_5 imm_10_5 64
+op shl imm_10_5 imm_10_5 5
+op idiv imm_4_1 instruction 256
+op mod imm_4_1 imm_4_1 16
+op shl imm_4_1 imm_4_1 1
+op idiv bit7 instruction 128
+op mod bit7 bit7 2
+op shl bit7 bit7 11
+op add imm imm_10_5 imm_12
+op add imm imm imm_4_1
+op add imm imm bit7
+op idiv signbit imm 4096
+op mod signbit signbit 2
+jump 345 equal signbit 0
+op add imm imm -8192
+read r1 registers rs1
+read r2 registers rs2
+jump 354 equal funct3 0
+jump 357 equal funct3 1
+jump 360 equal funct3 4
+jump 363 equal funct3 5
+jump 366 equal funct3 6
+jump 371 equal funct3 7
+end
+op equal condition r1 r2
+jump 376 equal condition 1
+jump 378 always x false
+op notEqual condition r1 r2
+jump 376 equal condition 1
+jump 378 always x false
+op lessThan condition r1 r2
+jump 376 equal condition 1
+jump 378 always x false
+op greaterThanEq condition r1 r2
+jump 376 equal condition 1
+jump 378 always x false
+op and r1 r1 0xFFFFFFFF
+op and r2 r2 0xFFFFFFFF
+op lessThan condition r1 r2
+jump 376 equal condition 1
+jump 378 always x false
+op and r1 r1 0xFFFFFFFF
+op and r2 r2 0xFFFFFFFF
+op greaterThanEq condition r1 r2
+jump 376 equal condition 1
+jump 378 always x false
+op add pcounter pcounter imm
+end
+op add pcounter pcounter 4
+end
+op idiv funct3 instruction 4096
+op mod funct3 funct3 8
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv imm instruction 1048576
+op idiv signbit imm 2048
+op mod signbit signbit 2
+jump 391 equal signbit 0
+op add imm imm -4096
+read r1 registers rs1
+op add ptarget r1 imm
+op and ptarget ptarget 0xFFFFFFFE
+op add ret pcounter 4
+jump 397 equal rd 0
+write ret registers rd
+set pcounter ptarget
+end
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv imm_20 instruction 2147483648
+op mod imm_20 imm_20 2
+op idiv imm_10_1 instruction 2097152
+op mod imm_10_1 imm_10_1 1024
+op idiv imm_11 instruction 1048576
+op mod imm_11 imm_11 2
+op idiv imm_19_12 instruction 4096
+op mod imm_19_12 imm_19_12 256
+op shl imm_20 imm_20 20
+op shl imm_19_12 imm_19_12 12
+op shl imm_11 imm_11 11
+op shl imm_10_1 imm_10_1 1
+op add imm imm_20 imm_19_12
+op add imm imm imm_11
+op add imm imm imm_10_1
+op idiv signbit imm 1048576
+op mod signbit signbit 2
+jump 420 equal signbit 0
+op add imm imm -2097152
+op add ret pcounter 4
+jump 423 equal rd 0
+write ret registers rd
+op add pcounter pcounter imm
+end
+op idiv funct3 instruction 4096
+op mod funct3 funct3 8
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv funct12 instruction 1048576
+op mod funct12 funct12 4096
+jump 442 equal funct3 0
+jump 441 equal funct3 1
+jump 441 equal funct3 2
+jump 441 equal funct3 3
+jump 441 equal funct3 4
+jump 441 equal funct3 5
+jump 441 equal funct3 6
+jump 441 equal funct3 7
+stop
+jump 444 equal funct12 0
+jump 444 equal funct12 1
+stop
+op idiv funct3 instruction 4096
+op mod funct3 funct3 8
+op idiv funct5 instruction 33554432
+op mod funct5 funct5 32
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv rs2 instruction 1048576
+op mod rs2 rs2 32
+jump 457 equal funct3 2
+end
+read addr registers rs1
+op and align_check addr 3
+jump 463 equal align_check 0
+set trap_cause 6
+set trap_val addr
+stop
+op idiv word_index addr 4
+op idiv data_index word_index 64
+op add data_index data_index 1
+op mod data_slot word_index 64
+getlink data_ram data_index
+read old data_ram data_slot
+op and old old 0xFFFFFFFF
+jump 482 equal funct5 2
+jump 486 equal funct5 3
+jump 497 equal funct5 1
+jump 501 equal funct5 0
+jump 505 equal funct5 4
+jump 509 equal funct5 12
+jump 513 equal funct5 8
+jump 521 equal funct5 16
+jump 524 equal funct5 20
+jump 527 equal funct5 24
+jump 531 equal funct5 28
+end
+set resv_valid 1
+set resv_addr addr
+set amo_result old
+jump 542 always x false
+jump 494 equal resv_valid 0
+jump 494 notEqual resv_addr addr
+read r2 registers rs2
+op and r2 r2 0xFFFFFFFF
+write r2 data_ram data_slot
+set resv_valid 0
+set amo_result 0
+jump 542 always x false
+set resv_valid 0
+set amo_result 1
+jump 542 always x false
+read r2 registers rs2
+op and r2 r2 0xFFFFFFFF
+set newval r2
+jump 517 always x false
+read r2 registers rs2
+op add newval old r2
+op and newval newval 0xFFFFFFFF
+jump 517 always x false
+read r2 registers rs2
+op xor newval old r2
+op and newval newval 0xFFFFFFFF
+jump 517 always x false
+read r2 registers rs2
+op and newval old r2
+op and newval newval 0xFFFFFFFF
+jump 517 always x false
+read r2 registers rs2
+op or newval old r2
+op and newval newval 0xFFFFFFFF
+jump 517 always x false
+write newval data_ram data_slot
+set resv_valid 0
+set amo_result old
+jump 542 always x false
+read r2 registers rs2
+op lessThan cond old r2
+jump 535 always x false
+read r2 registers rs2
+op greaterThan cond old r2
+jump 535 always x false
+read r2 registers rs2
+op and r2 r2 0xFFFFFFFF
+op lessThan cond old r2
+jump 535 always x false
+read r2 registers rs2
+op and r2 r2 0xFFFFFFFF
+op greaterThan cond old r2
+jump 535 always x false
+jump 538 equal cond 0
+write r2 data_ram data_slot
+jump 539 always x false
+write old data_ram data_slot
+set resv_valid 0
+set amo_result old
+jump 542 always x false
+jump 544 equal rd 0
+write amo_result registers rd
+op add pcounter pcounter 4
+end

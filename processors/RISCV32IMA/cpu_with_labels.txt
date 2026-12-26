@@ -1,0 +1,896 @@
+wait 0
+set resv_valid 0
+set resv_addr 0
+
+# === Fetch and Opcode Dispatch ===
+:main_loop
+getlink registers 0
+select pcounter strictEqual pcounter null 0 pcounter
+op idiv word_index pcounter 4
+op idiv instr_index word_index 64
+op add instr_index instr_index 1
+op mod instr_addr word_index 64
+getlink instr_ram instr_index
+read instruction instr_ram instr_addr
+jump :has_instruction greaterThan instruction 0
+stop
+
+:has_instruction
+op mod opcode instruction 128
+jump :opcode_load equal opcode 3
+jump :opcode_fence equal opcode 15
+jump :opcode_opimm equal opcode 19
+jump :opcode_auipc equal opcode 23
+jump :opcode_store equal opcode 35
+jump :opcode_op equal opcode 51
+jump :opcode_lui equal opcode 55
+jump :opcode_branch equal opcode 99
+jump :opcode_jalr equal opcode 103
+jump :opcode_jal equal opcode 111
+jump :opcode_system equal opcode 115
+jump :opcode_amo equal opcode 47
+end
+
+# === Opcode 3: LOAD ===
+:opcode_load
+op shr funct3 instruction 12
+op mod funct3 funct3 8
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv imm instruction 1048576
+op mod imm imm 4096
+op idiv signbit imm 2048
+op mod signbit signbit 2
+jump :load_imm_ready equal signbit 0
+op add imm imm -4096
+
+:load_imm_ready
+read r1 registers rs1
+op add ptarget r1 imm
+op idiv word_index ptarget 4
+op idiv data_index word_index 64
+op add data_index data_index 1
+op mod data_slot word_index 64
+getlink data_ram data_index
+jump :load_lb equal funct3 0
+jump :load_lh equal funct3 1
+jump :load_lw equal funct3 2
+jump :load_lbu equal funct3 4
+jump :load_lhu equal funct3 5
+end
+
+:load_lb
+read r1 data_ram data_slot
+op mod byte_off ptarget 4
+op mul shift byte_off 8
+op shr r1 r1 shift
+op and r1 r1 0xFF
+op shr signbit r1 7
+jump :load_writeback equal signbit 0
+op or r1 r1 0xFFFFFF00
+jump :load_writeback always
+
+:load_lh
+read r1 data_ram data_slot
+op mod byte_off ptarget 4
+op mul shift byte_off 8
+op shr r1 r1 shift
+op and r1 r1 0xFFFF
+op shr signbit r1 15
+jump :load_writeback equal signbit 0
+op or r1 r1 0xFFFF0000
+jump :load_writeback always
+
+:load_lw
+read r1 data_ram data_slot
+op and r1 r1 0xFFFFFFFF
+jump :load_writeback always
+
+:load_lbu
+read r1 data_ram data_slot
+op mod byte_off ptarget 4
+op mul shift byte_off 8
+op shr r1 r1 shift
+op and r1 r1 0xFF
+jump :load_writeback always
+
+:load_lhu
+read r1 data_ram data_slot
+op mod byte_off ptarget 4
+op mul shift byte_off 8
+op shr r1 r1 shift
+op and r1 r1 0xFFFF
+jump :load_writeback always
+
+:load_writeback
+jump :load_pc_advance equal rd 0
+write r1 registers rd
+:load_pc_advance
+op add pcounter pcounter 4
+end
+
+# === Opcode 15: FENCE ===
+:opcode_fence
+op add pcounter pcounter 4
+end
+
+# === Opcode 19: OP-IMM ===
+:opcode_opimm
+op idiv funct3 instruction 4096
+op mod funct3 funct3 8
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv imm instruction 1048576
+op mod imm imm 4096
+op idiv funct7 instruction 33554432
+op mod funct7 funct7 128
+op idiv signbit imm 2048
+op mod signbit signbit 2
+jump :opimm_imm_ready equal signbit 0
+op add imm imm -4096
+
+:opimm_imm_ready
+jump :opimm_addi equal funct3 0
+jump :opimm_slli equal funct3 1
+jump :opimm_slti equal funct3 2
+jump :opimm_sltiu equal funct3 3
+jump :opimm_xori equal funct3 4
+jump :opimm_srli_srai equal funct3 5
+jump :opimm_ori equal funct3 6
+jump :opimm_andi equal funct3 7
+end
+
+:opimm_addi
+read r1 registers rs1
+op add alu_result r1 imm
+jump :opimm_writeback always
+
+:opimm_slli
+read r1 registers rs1
+op and imm imm 0x1F
+op shl alu_result r1 imm
+jump :opimm_writeback always
+
+:opimm_slti
+read r1 registers rs1
+op lessThan alu_result r1 imm
+jump :opimm_writeback always
+
+:opimm_sltiu
+read r1 registers rs1
+op and r1 r1 0xFFFFFFFF
+op and imm imm 0xFFFFFFFF
+op lessThan alu_result r1 imm
+jump :opimm_writeback always
+
+:opimm_xori
+read r1 registers rs1
+op xor alu_result r1 imm
+jump :opimm_writeback always
+
+:opimm_srli_srai
+jump :opimm_srli equal funct7 0
+jump :opimm_srai equal funct7 32
+end
+
+:opimm_srli
+read r1 registers rs1
+op and imm imm 0x1F
+op ushr alu_result r1 imm
+jump :opimm_writeback always
+
+:opimm_srai
+read r1 registers rs1
+op and imm imm 0x1F
+op shr alu_result r1 imm
+jump :opimm_writeback always
+
+:opimm_ori
+read r1 registers rs1
+op or alu_result r1 imm
+jump :opimm_writeback always
+
+:opimm_andi
+read r1 registers rs1
+op and alu_result r1 imm
+jump :opimm_writeback always
+
+:opimm_writeback
+jump :opimm_pc_advance equal rd 0
+write alu_result registers rd
+:opimm_pc_advance
+op add pcounter pcounter 4
+end
+
+# === Opcode 23: AUIPC ===
+:opcode_auipc
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv imm instruction 4096
+op shl imm imm 12
+op idiv signbit imm 2147483648
+op mod signbit signbit 2
+jump :auipc_no_ext equal signbit 0
+op add imm imm -4294967296
+:auipc_no_ext
+op add imm pcounter imm
+jump :auipc_pc_advance equal rd 0
+write imm registers rd
+:auipc_pc_advance
+op add pcounter pcounter 4
+end
+
+# === Opcode 35: STORE ===
+:opcode_store
+op idiv funct3 instruction 4096
+op mod funct3 funct3 8
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv rs2 instruction 1048576
+op mod rs2 rs2 32
+op idiv imm_hi instruction 33554432
+op mod imm_hi imm_hi 128
+op shl imm_hi imm_hi 5
+op idiv imm_lo instruction 128
+op mod imm_lo imm_lo 32
+op add imm imm_hi imm_lo
+op idiv signbit imm 2048
+op mod signbit signbit 2
+jump :store_imm_ready equal signbit 0
+op add imm imm -4096
+
+:store_imm_ready
+read r1 registers rs1
+op add ptarget r1 imm
+op idiv word_index ptarget 4
+op idiv data_index word_index 64
+op add data_index data_index 1
+op mod data_slot word_index 64
+getlink data_ram data_index
+jump :store_sb equal funct3 0
+jump :store_sh equal funct3 1
+jump :store_sw equal funct3 2
+end
+
+:store_sb
+read r2 registers rs2
+op and r2 r2 0xFF
+op mod byte_off ptarget 4
+op mul shift byte_off 8
+read r3 data_ram data_slot
+set mask 0xFF
+op shl mask mask shift
+op not mask mask
+op and r3 r3 mask
+op shl r2 r2 shift
+op or r3 r3 r2
+write r3 data_ram data_slot
+set resv_valid 0
+op add pcounter pcounter 4
+end
+
+:store_sh
+read r2 registers rs2
+op and r2 r2 0xFFFF
+op mod byte_off ptarget 4
+op mul shift byte_off 8
+read r3 data_ram data_slot
+set mask 0xFFFF
+op shl mask mask shift
+op not mask mask
+op and r3 r3 mask
+op shl r2 r2 shift
+op or r3 r3 r2
+write r3 data_ram data_slot
+set resv_valid 0
+op add pcounter pcounter 4
+end
+
+:store_sw
+read r2 registers rs2
+op and r2 r2 0xFFFFFFFF
+write r2 data_ram data_slot
+set resv_valid 0
+op add pcounter pcounter 4
+end
+
+# === Opcode 51: OP (R-Type) ===
+:opcode_op
+op idiv funct3 instruction 4096
+op mod funct3 funct3 8
+op idiv funct7 instruction 33554432
+op mod funct7 funct7 128
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv rs2 instruction 1048576
+op mod rs2 rs2 32
+jump :op_f3_0 equal funct3 0
+jump :op_f3_1 equal funct3 1
+jump :op_f3_2 equal funct3 2
+jump :op_f3_3 equal funct3 3
+jump :op_f3_4 equal funct3 4
+jump :op_f3_5 equal funct3 5
+jump :op_f3_6 equal funct3 6
+jump :op_f3_7 equal funct3 7
+end
+
+:op_f3_0
+jump :op_add equal funct7 0
+jump :op_mul equal funct7 1
+jump :op_sub equal funct7 32
+end
+
+:op_add
+read r1 registers rs1
+read r2 registers rs2
+op add alu_result r1 r2
+jump :op_writeback always
+
+:op_mul
+read r1 registers rs1
+read r2 registers rs2
+op mul alu_result r1 r2
+op and alu_result alu_result 0xFFFFFFFF
+jump :op_writeback always
+
+:op_sub
+read r1 registers rs1
+read r2 registers rs2
+op sub alu_result r1 r2
+jump :op_writeback always
+
+:op_f3_1
+jump :op_sll equal funct7 0
+jump :op_mulh equal funct7 1
+end
+
+:op_sll
+read r1 registers rs1
+read r2 registers rs2
+op shl alu_result r1 r2
+jump :op_writeback always
+
+:op_mulh
+read r1 registers rs1
+read r2 registers rs2
+op and r1_lo r1 0xFFFF
+op shr r1_hi r1 16
+op and r2_lo r2 0xFFFF
+op shr r2_hi r2 16
+op mul p0 r1_lo r2_lo
+op mul p1 r1_lo r2_hi
+op mul p2 r1_hi r2_lo
+op mul p3 r1_hi r2_hi
+op shr p0_hi p0 16
+op shl p1_sh p1 16
+op add mid p0_hi p1_sh
+op add mid mid p2
+op and mid_lo mid 0xFFFF
+op shr mid_hi mid 16
+op shr p1_hi p1 16
+op add hi p3 mid_hi
+op add hi hi p1_hi
+op shr p2_hi p2 16
+op add hi hi p2_hi
+op and alu_result hi 0xFFFFFFFF
+jump :op_writeback always
+
+:op_f3_2
+jump :op_slt equal funct7 0
+jump :op_mulhsu equal funct7 1
+end
+
+:op_slt
+read r1 registers rs1
+read r2 registers rs2
+op lessThan alu_result r1 r2
+jump :op_writeback always
+
+:op_mulhsu
+read r1 registers rs1
+read r2 registers rs2
+op and r2 r2 0xFFFFFFFF
+op and r1_lo r1 0xFFFF
+op shr r1_hi r1 16
+op and r2_lo r2 0xFFFF
+op shr r2_hi r2 16
+op mul p0 r1_lo r2_lo
+op mul p1 r1_lo r2_hi
+op mul p2 r1_hi r2_lo
+op mul p3 r1_hi r2_hi
+op shr p0_hi p0 16
+op shl p1_sh p1 16
+op add mid p0_hi p1_sh
+op add mid mid p2
+op and mid_lo mid 0xFFFF
+op shr mid_hi mid 16
+op shr p1_hi p1 16
+op add hi p3 mid_hi
+op add hi hi p1_hi
+op shr p2_hi p2 16
+op add hi hi p2_hi
+op and alu_result hi 0xFFFFFFFF
+jump :op_writeback always
+
+:op_f3_3
+jump :op_sltu equal funct7 0
+jump :op_mulhu equal funct7 1
+end
+
+:op_sltu
+read r1 registers rs1
+read r2 registers rs2
+op and r1 r1 0xFFFFFFFF
+op and r2 r2 0xFFFFFFFF
+op lessThan alu_result r1 r2
+jump :op_writeback always
+
+:op_mulhu
+read r1 registers rs1
+read r2 registers rs2
+op and r1 r1 0xFFFFFFFF
+op and r2 r2 0xFFFFFFFF
+op and r1_lo r1 0xFFFF
+op shr r1_hi r1 16
+op and r2_lo r2 0xFFFF
+op shr r2_hi r2 16
+op mul p0 r1_lo r2_lo
+op mul p1 r1_lo r2_hi
+op mul p2 r1_hi r2_lo
+op mul p3 r1_hi r2_hi
+op shr p0_hi p0 16
+op shl p1_sh p1 16
+op add mid p0_hi p1_sh
+op add mid mid p2
+op and mid_lo mid 0xFFFF
+op shr mid_hi mid 16
+op shr p1_hi p1 16
+op add hi p3 mid_hi
+op add hi hi p1_hi
+op shr p2_hi p2 16
+op add hi hi p2_hi
+op and alu_result hi 0xFFFFFFFF
+jump :op_writeback always
+
+:op_f3_4
+jump :op_xor equal funct7 0
+jump :op_div equal funct7 1
+end
+
+:op_xor
+read r1 registers rs1
+read r2 registers rs2
+op xor alu_result r1 r2
+jump :op_writeback always
+
+:op_div
+read r1 registers rs1
+read r2 registers rs2
+jump :op_div_by_zero equal r2 0
+jump :op_div_normal notEqual r2 -1
+jump :op_div_overflow equal r1 -2147483648
+jump :op_div_normal always
+:op_div_overflow
+set alu_result -2147483648
+jump :op_writeback always
+:op_div_normal
+op idiv alu_result r1 r2
+jump :op_writeback always
+:op_div_by_zero
+set alu_result -1
+jump :op_writeback always
+
+:op_f3_5
+jump :op_srl equal funct7 0
+jump :op_divu equal funct7 1
+jump :op_sra equal funct7 32
+end
+
+:op_srl
+read r1 registers rs1
+read r2 registers rs2
+op ushr alu_result r1 r2
+jump :op_writeback always
+
+:op_divu
+read r1 registers rs1
+read r2 registers rs2
+op and r1 r1 0xFFFFFFFF
+op and r2 r2 0xFFFFFFFF
+jump :op_divu_by_zero equal r2 0
+op idiv alu_result r1 r2
+jump :op_writeback always
+:op_divu_by_zero
+set alu_result 0xFFFFFFFF
+jump :op_writeback always
+
+:op_sra
+read r1 registers rs1
+read r2 registers rs2
+op shr alu_result r1 r2
+jump :op_writeback always
+
+:op_f3_6
+jump :op_or equal funct7 0
+jump :op_rem equal funct7 1
+end
+
+:op_or
+read r1 registers rs1
+read r2 registers rs2
+op or alu_result r1 r2
+jump :op_writeback always
+
+:op_rem
+read r1 registers rs1
+read r2 registers rs2
+jump :op_rem_by_zero equal r2 0
+jump :op_rem_normal notEqual r2 -1
+jump :op_rem_overflow equal r1 -2147483648
+jump :op_rem_normal always
+:op_rem_overflow
+set alu_result 0
+jump :op_writeback always
+:op_rem_normal
+op mod alu_result r1 r2
+jump :op_writeback always
+:op_rem_by_zero
+set alu_result -1
+jump :op_writeback always
+
+:op_f3_7
+jump :op_and equal funct7 0
+jump :op_remu equal funct7 1
+end
+
+:op_and
+read r1 registers rs1
+read r2 registers rs2
+op and alu_result r1 r2
+jump :op_writeback always
+
+:op_remu
+read r1 registers rs1
+read r2 registers rs2
+op and r1 r1 0xFFFFFFFF
+op and r2 r2 0xFFFFFFFF
+jump :op_remu_by_zero equal r2 0
+op mod alu_result r1 r2
+jump :op_writeback always
+:op_remu_by_zero
+set alu_result 0xFFFFFFFF
+jump :op_writeback always
+
+:op_writeback
+jump :op_pc_advance equal rd 0
+write alu_result registers rd
+:op_pc_advance
+op add pcounter pcounter 4
+end
+
+# === Opcode 55: LUI ===
+:opcode_lui
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv imm instruction 4096
+op shl imm imm 12
+jump :lui_pc_advance equal rd 0
+write imm registers rd
+:lui_pc_advance
+op add pcounter pcounter 4
+end
+
+# === Opcode 99: BRANCH ===
+:opcode_branch
+op idiv funct3 instruction 4096
+op mod funct3 funct3 8
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv rs2 instruction 1048576
+op mod rs2 rs2 32
+op idiv imm_12 instruction 2147483648
+op mod imm_12 imm_12 2
+op shl imm_12 imm_12 12
+op idiv imm_10_5 instruction 33554432
+op mod imm_10_5 imm_10_5 64
+op shl imm_10_5 imm_10_5 5
+op idiv imm_4_1 instruction 256
+op mod imm_4_1 imm_4_1 16
+op shl imm_4_1 imm_4_1 1
+op idiv bit7 instruction 128
+op mod bit7 bit7 2
+op shl bit7 bit7 11
+op add imm imm_10_5 imm_12
+op add imm imm imm_4_1
+op add imm imm bit7
+op idiv signbit imm 4096
+op mod signbit signbit 2
+jump :branch_imm_ready equal signbit 0
+op add imm imm -8192
+
+:branch_imm_ready
+read r1 registers rs1
+read r2 registers rs2
+jump :branch_beq equal funct3 0
+jump :branch_bne equal funct3 1
+jump :branch_blt equal funct3 4
+jump :branch_bge equal funct3 5
+jump :branch_bltu equal funct3 6
+jump :branch_bgeu equal funct3 7
+end
+
+:branch_beq
+op equal condition r1 r2
+jump :branch_taken equal condition 1
+jump :branch_not_taken always
+
+:branch_bne
+op notEqual condition r1 r2
+jump :branch_taken equal condition 1
+jump :branch_not_taken always
+
+:branch_blt
+op lessThan condition r1 r2
+jump :branch_taken equal condition 1
+jump :branch_not_taken always
+
+:branch_bge
+op greaterThanEq condition r1 r2
+jump :branch_taken equal condition 1
+jump :branch_not_taken always
+
+:branch_bltu
+op and r1 r1 0xFFFFFFFF
+op and r2 r2 0xFFFFFFFF
+op lessThan condition r1 r2
+jump :branch_taken equal condition 1
+jump :branch_not_taken always
+
+:branch_bgeu
+op and r1 r1 0xFFFFFFFF
+op and r2 r2 0xFFFFFFFF
+op greaterThanEq condition r1 r2
+jump :branch_taken equal condition 1
+jump :branch_not_taken always
+
+:branch_taken
+op add pcounter pcounter imm
+end
+
+:branch_not_taken
+op add pcounter pcounter 4
+end
+
+# === Opcode 103: JALR ===
+:opcode_jalr
+op idiv funct3 instruction 4096
+op mod funct3 funct3 8
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv imm instruction 1048576
+op idiv signbit imm 2048
+op mod signbit signbit 2
+jump :jalr_imm_ready equal signbit 0
+op add imm imm -4096
+
+:jalr_imm_ready
+read r1 registers rs1
+op add ptarget r1 imm
+op and ptarget ptarget 0xFFFFFFFE
+op add ret pcounter 4
+jump :jalr_pc_advance equal rd 0
+write ret registers rd
+:jalr_pc_advance
+set pcounter ptarget
+end
+
+# === Opcode 111: JAL ===
+:opcode_jal
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv imm_20 instruction 2147483648
+op mod imm_20 imm_20 2
+op idiv imm_10_1 instruction 2097152
+op mod imm_10_1 imm_10_1 1024
+op idiv imm_11 instruction 1048576
+op mod imm_11 imm_11 2
+op idiv imm_19_12 instruction 4096
+op mod imm_19_12 imm_19_12 256
+op shl imm_20 imm_20 20
+op shl imm_19_12 imm_19_12 12
+op shl imm_11 imm_11 11
+op shl imm_10_1 imm_10_1 1
+op add imm imm_20 imm_19_12
+op add imm imm imm_11
+op add imm imm imm_10_1
+op idiv signbit imm 1048576
+op mod signbit signbit 2
+jump :jal_imm_ready equal signbit 0
+op add imm imm -2097152
+
+:jal_imm_ready
+op add ret pcounter 4
+jump :jal_pc_advance equal rd 0
+write ret registers rd
+:jal_pc_advance
+op add pcounter pcounter imm
+end
+
+# === Opcode 115: SYSTEM ===
+:opcode_system
+op idiv funct3 instruction 4096
+op mod funct3 funct3 8
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv funct12 instruction 1048576
+op mod funct12 funct12 4096
+jump :system_f3_0 equal funct3 0
+jump :system_stop equal funct3 1
+jump :system_stop equal funct3 2
+jump :system_stop equal funct3 3
+jump :system_stop equal funct3 4
+jump :system_stop equal funct3 5
+jump :system_stop equal funct3 6
+jump :system_stop equal funct3 7
+:system_stop
+stop
+
+:system_f3_0
+jump :system_f12_stop equal funct12 0
+jump :system_f12_stop equal funct12 1
+:system_f12_stop
+stop
+
+# === Opcode 47: AMO ===
+:opcode_amo
+op idiv funct3 instruction 4096
+op mod funct3 funct3 8
+op idiv funct5 instruction 33554432
+op mod funct5 funct5 32
+op idiv rd instruction 128
+op mod rd rd 32
+op idiv rs1 instruction 32768
+op mod rs1 rs1 32
+op idiv rs2 instruction 1048576
+op mod rs2 rs2 32
+
+jump :amo_word_ok equal funct3 2
+end
+
+:amo_word_ok
+read addr registers rs1
+op and align_check addr 3
+jump :amo_aligned equal align_check 0
+set trap_cause 6
+set trap_val addr
+stop
+
+:amo_aligned
+op idiv word_index addr 4
+op idiv data_index word_index 64
+op add data_index data_index 1
+op mod data_slot word_index 64
+getlink data_ram data_index
+read old data_ram data_slot
+op and old old 0xFFFFFFFF
+
+jump :amo_lr equal funct5 2
+jump :amo_sc equal funct5 3
+jump :amo_swap equal funct5 1
+jump :amo_add equal funct5 0
+jump :amo_xor equal funct5 4
+jump :amo_and equal funct5 12
+jump :amo_or equal funct5 8
+jump :amo_min equal funct5 16
+jump :amo_max equal funct5 20
+jump :amo_minu equal funct5 24
+jump :amo_maxu equal funct5 28
+end
+
+:amo_lr
+set resv_valid 1
+set resv_addr addr
+set amo_result old
+jump :amo_writeback always
+
+:amo_sc
+jump :amo_sc_fail equal resv_valid 0
+jump :amo_sc_fail notEqual resv_addr addr
+read r2 registers rs2
+op and r2 r2 0xFFFFFFFF
+write r2 data_ram data_slot
+set resv_valid 0
+set amo_result 0
+jump :amo_writeback always
+
+:amo_sc_fail
+set resv_valid 0
+set amo_result 1
+jump :amo_writeback always
+
+:amo_swap
+read r2 registers rs2
+op and r2 r2 0xFFFFFFFF
+set newval r2
+jump :amo_store_tail always
+
+:amo_add
+read r2 registers rs2
+op add newval old r2
+op and newval newval 0xFFFFFFFF
+jump :amo_store_tail always
+
+:amo_xor
+read r2 registers rs2
+op xor newval old r2
+op and newval newval 0xFFFFFFFF
+jump :amo_store_tail always
+
+:amo_and
+read r2 registers rs2
+op and newval old r2
+op and newval newval 0xFFFFFFFF
+jump :amo_store_tail always
+
+:amo_or
+read r2 registers rs2
+op or newval old r2
+op and newval newval 0xFFFFFFFF
+jump :amo_store_tail always
+
+:amo_store_tail
+write newval data_ram data_slot
+set resv_valid 0
+set amo_result old
+jump :amo_writeback always
+
+:amo_min
+read r2 registers rs2
+op lessThan cond old r2
+jump :amo_cond_tail always
+:amo_max
+read r2 registers rs2
+op greaterThan cond old r2
+jump :amo_cond_tail always
+
+:amo_minu
+read r2 registers rs2
+op and r2 r2 0xFFFFFFFF
+op lessThan cond old r2
+jump :amo_cond_tail always
+
+:amo_maxu
+read r2 registers rs2
+op and r2 r2 0xFFFFFFFF
+op greaterThan cond old r2
+jump :amo_cond_tail always
+
+:amo_cond_tail
+jump :amo_cond_keep equal cond 0
+write r2 data_ram data_slot
+jump :amo_cond_done always
+
+:amo_cond_keep
+write old data_ram data_slot
+
+:amo_cond_done
+set resv_valid 0
+set amo_result old
+jump :amo_writeback always
+
+:amo_writeback
+jump :amo_pc_advance equal rd 0
+write amo_result registers rd
+:amo_pc_advance
+op add pcounter pcounter 4
+end

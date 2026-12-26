@@ -95,6 +95,7 @@ ARCH_MAP = {
     "rv32im_zicsr": "rv32im_zicsr",
     "rv32ima_zicsr": "rv32ima_zicsr",
     "rv32imac_zicsr": "rv32imac_zicsr",
+    "rv32ima_zicsr_zifencei": "rv32ima_zicsr_zifencei",
 }
 
 
